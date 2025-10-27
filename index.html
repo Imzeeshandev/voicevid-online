@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceVid Online - آواز + ویڈیو کلون</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; text-align: center; padding: 20px; }
+        .container { max-width: 600px; margin: auto; background: rgba(255,255,255,0.1); padding: 30px; border-radius: 20px; backdrop-filter: blur(10px); }
+        h1 { font-size: 2.5em; margin-bottom: 10px; }
+        button { padding: 12px 20px; margin: 8px; background: #fff; color: #667eea; border: none; border-radius: 50px; font-weight: bold; cursor: pointer; }
+        button:hover { background: #f0f0f0; }
+        input, select { padding: 10px; margin: 10px; border-radius: 10px; border: none; width: 80%; }
+        #output { margin-top: 20px; }
+        audio, video { width: 100%; margin: 10px 0; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>VoiceVid Online</h1>
+        <p>آواز کلون کرو، ویڈیو ڈب کرو – براؤزر میں!</p>
+
+        <h2>1. آواز ریکارڈ کریں</h2>
+        <button id="recordBtn">ریکارڈ شروع</button>
+        <button id="stopBtn" disabled>روک دیں</button>
+        <audio id="audioPlayer" controls></audio>
+
+        <h2>2. کلون بنائیں</h2>
+        <input type="text" id="textInput" placeholder="ٹیکسٹ لکھیں (مثال: یہ میری کلون آواز ہے)" value="یہ میری آن لائن کلون آواز ہے!">
+        <button id="generateBtn">1 منٹ کلون بنائیں</button>
+
+        <h2>3. ویڈیو ڈب کریں</h2>
+        <input type="file" id="videoInput" accept="video/*">
+        <button id="dubBtn">ویڈیو ڈب کریں</button>
+
+        <h2>4. سیٹنگز</h2>
+        <select id="language">
+            <option>اردو</option>
+            <option>انگریزی</option>
+            <option>ہندی</option>
+        </select>
+        <button id="saveSettings">سیو کریں</button>
+
+        <div id="output"></div>
+    </div>
+
+    <script>
+        const recordBtn = document.getElementById('recordBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const generateBtn = document.getElementById('generateBtn');
+        const textInput = document.getElementById('textInput');
+        const videoInput = document.getElementById('videoInput');
+        const dubBtn = document.getElementById('dubBtn');
+        const output = document.getElementById('output');
+
+        let mediaRecorder, audioChunks = [], voiceId = null;
+        const API_KEY = 'YOUR_ELEVENLABS_API_KEY_HERE'; // یہاں اپنی API کی ڈالیں!const API_KEY = 'sk_3dfebd43a370c7d38e0271558f7a20b';
+
+        // ریکارڈنگ
+        recordBtn.onclick = async () => {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(audioChunks, { type: 'audio/wav' });
+                audioPlayer.src = URL.createObjectURL(blob);
+                uploadToElevenLabs(blob);
+                audioChunks = [];
+            };
+            mediaRecorder.start();
+            recordBtn.disabled = true;
+            stopBtn.disabled = false;
+        };
+
+        stopBtn.onclick = () => {
+            mediaRecorder.stop();
+            recordBtn.disabled = false;
+            stopBtn.disabled = true;
+        };
+
+        // ElevenLabs پر وائس اپ لوڈ + کلون
+        async function uploadToElevenLabs(audioBlob) {
+            const formData = new FormData();
+            formData.append('name', 'MyClone');
+            formData.append('files', audioBlob, 'sample.wav');
+
+            const res = await fetch('https://api.elevenlabs.io/v1/voices/add', {
+                method: 'POST',
+                headers: { 'xi-api-key': API_KEY },
+                body: formData
+            });
+            const data = await res.json();
+            voiceId = data.voice_id;
+            output.innerHTML = '<p>وائس کلون تیار! اب ٹیکسٹ ڈال کر سنو!</p>';
+        }
+
+        // کلون جنریٹ
+        generateBtn.onclick = async () => {
+            if (!voiceId) return alert('پہلے آواز ریکارڈ کریں!');
+            const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+                method: 'POST',
+                headers: { 'xi-api-key': API_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: textInput.value, model_id: 'eleven_multilingual_v2' })
+            });
+            const audioBlob = await res.blob();
+            const audioUrl = URL.createObjectURL(audioBlob);
+            output.innerHTML = `<audio controls src="${audioUrl}"></audio><p>کلون تیار!</p>`;
+        };
+
+        // ویڈیو ڈب (VEED یا Manual)
+        dubBtn.onclick = () => {
+            if (!videoInput.files[0]) return alert('ویڈیو اپ لوڈ کریں!');
+            output.innerHTML = '<p>ویڈیو ڈب ہو رہی ہے... (VEED API سے)</p>';
+            // یہاں VEED API کال کریں
+        };
+
+        // سیٹنگز
+        document.getElementById('saveSettings').onclick = () => {
+            localStorage.setItem('lang', document.getElementById('language').value);
+            alert('سیٹنگز سیو ہو گئیں!');
+        };
+    </script>
+</body>
+          </html>
